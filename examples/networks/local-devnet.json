@@ -1,0 +1,26 @@
+{
+  "network_id": "local-devnet",
+  "display_name": "Local Development Network",
+  "chain_id": 1337,
+  "rpc_url": "http://127.0.0.1:8545",
+  "enabled": true,
+  "native_currency_symbol": "ETH",
+  "confirmation_depth": 1,
+  "start_block": 0,
+  "max_batch_size": 10,
+  "request_timeout_seconds": 5.0,
+  "retry_policy": {
+    "max_retries": 3,
+    "base_delay_seconds": 0.2,
+    "max_delay_seconds": 5.0,
+    "jitter_seconds": 0.1
+  },
+  "rate_limit": {
+    "requests_per_second": 50.0,
+    "burst": 100
+  },
+  "finalized_block_policy": {
+    "mode": "confirmation_depth",
+    "poll_interval_seconds": 2.0
+  }
+}

@@ -1,0 +1,61 @@
+### Register a user
+POST http://localhost:8000/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "analyst@example.com",
+  "password": "ChangeMe1234!",
+  "display_name": "Example Analyst"
+}
+
+### Login
+POST http://localhost:8000/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "analyst@example.com",
+  "password": "ChangeMe1234!"
+}
+
+### Create a workspace
+POST http://localhost:8000/api/v1/workspaces
+Authorization: Bearer {{access_token}}
+Content-Type: application/json
+
+{
+  "name": "Example Investigations Team"
+}
+
+### Get address profile
+GET http://localhost:8000/api/v1/addresses/ethereum-sepolia/0x1111111111111111111111111111111111111111
+Authorization: Bearer {{access_token}}
+X-Workspace-Id: {{workspace_id}}
+
+### Build an address graph
+POST http://localhost:8000/api/v1/addresses/ethereum-sepolia/0x1111111111111111111111111111111111111111/graph
+Authorization: Bearer {{access_token}}
+X-Workspace-Id: {{workspace_id}}
+Content-Type: application/json
+
+{
+  "network_id": "ethereum-sepolia",
+  "address": "0x1111111111111111111111111111111111111111",
+  "depth": 2,
+  "direction": "both"
+}
+
+### Search
+GET http://localhost:8000/api/v1/search?q=0x1111111111111111111111111111111111111111
+Authorization: Bearer {{access_token}}
+X-Workspace-Id: {{workspace_id}}
+
+### Analytics summary
+POST http://localhost:8000/api/v1/analytics/summary
+Authorization: Bearer {{access_token}}
+X-Workspace-Id: {{workspace_id}}
+Content-Type: application/json
+
+{
+  "network_id": "ethereum-sepolia",
+  "range": "last_24h"
+}

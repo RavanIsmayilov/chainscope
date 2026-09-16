@@ -1,0 +1,12 @@
+{
+  "event_id": "3f1c9e2a-6b7d-4e51-9c3a-2f1d6a7b8c90",
+  "event_type": "risk_rule_match",
+  "timestamp": "2026-01-15T12:00:00Z",
+  "data": {
+    "alert_id": "9b6e2c1a-4f3d-4a2b-8e7c-1a2b3c4d5e6f",
+    "severity": "high",
+    "network_id": "ethereum-sepolia",
+    "related_address": "0x1111111111111111111111111111111111111111",
+    "explanation": "large native transfer rule matched for indexed address activity"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "network_id": "ethereum-sepolia",
+  "display_name": "Ethereum Sepolia Testnet",
+  "chain_id": 11155111,
+  "rpc_url": "https://replace-with-your-sepolia-rpc-endpoint.example.org",
+  "enabled": false,
+  "native_currency_symbol": "ETH",
+  "confirmation_depth": 12,
+  "start_block": 5000000,
+  "max_batch_size": 25,
+  "request_timeout_seconds": 10.0,
+  "retry_policy": {
+    "max_retries": 5,
+    "base_delay_seconds": 0.5,
+    "max_delay_seconds": 20.0,
+    "jitter_seconds": 0.25
+  },
+  "rate_limit": {
+    "requests_per_second": 15.0,
+    "burst": 30
+  },
+  "finalized_block_policy": {
+    "mode": "confirmation_depth",
+    "poll_interval_seconds": 12.0
+  }
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "name": "Large native transfer",
+    "description": "Flags any native asset transfer above 100 ETH observed in the last hour",
+    "category": "large_native_transfer",
+    "severity": "high",
+    "weight": 25,
+    "network_scope": "ethereum-sepolia",
+    "condition_config": {
+      "category": "large_native_transfer",
+      "min_value_wei": 100000000000000000000
+    },
+    "observation_window_seconds": 3600,
+    "cooldown_seconds": 3600
+  },
+  {
+    "name": "Funds received from watchlisted address",
+    "description": "Flags an address receiving funds from any watchlisted counterparty",
+    "category": "watchlist_funds_received",
+    "severity": "critical",
+    "weight": 40,
+    "network_scope": null,
+    "condition_config": {
+      "category": "watchlist_funds_received"
+    },
+    "observation_window_seconds": 86400,
+    "cooldown_seconds": 1800
+  },
+  {
+    "name": "Fan-out to many recipients",
+    "description": "Flags an address distributing funds to a large number of distinct recipients",
+    "category": "fan_out_pattern",
+    "severity": "medium",
+    "weight": 15,
+    "network_scope": null,
+    "condition_config": {
+      "category": "fan_out_pattern",
+      "min_distinct_recipients": 10
+    },
+    "observation_window_seconds": 3600,
+    "cooldown_seconds": 3600
+  },
+  {
+    "name": "Newly created address receiving a large transfer",
+    "description": "Flags a newly observed address that immediately receives a large transfer",
+    "category": "new_address_large_transfer",
+    "severity": "high",
+    "weight": 20,
+    "network_scope": null,
+    "condition_config": {
+      "category": "new_address_large_transfer",
+      "max_address_age_seconds": 3600,
+      "min_value_wei": 5000000000000000000
+    },
+    "observation_window_seconds": 3600,
+    "cooldown_seconds": 3600
+  }
+]

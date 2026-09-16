@@ -1,0 +1,4 @@
+network_id,address,reason,severity
+ethereum-sepolia,0x1111111111111111111111111111111111111111,example flagged testnet faucet drainer,medium
+ethereum-sepolia,0x2222222222222222222222222222222222222222,example known testnet mixer contract,high
+local-devnet,0x3333333333333333333333333333333333333333,example fictional dev-only test address,low
