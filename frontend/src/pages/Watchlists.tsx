@@ -5,6 +5,7 @@ import { api } from "../api";
 import { AddressLink } from "../components/AddressLink";
 import { Empty, ErrorNote, Loading } from "../components/Feedback";
 import { Risk } from "../components/Risk";
+import { Select } from "../components/Select";
 import { sentence } from "../format";
 import { entriesQuery, useWatchlists } from "../hooks";
 import { useSession } from "../session";
@@ -157,16 +158,15 @@ function Entries({ list }: { list: Watchlist }) {
           Reason
           <input name="reason" maxLength={500} />
         </label>
-        <label>
+        <div className="field">
           Severity
-          <select name="severity" defaultValue="medium">
-            {SEVERITIES.map((s) => (
-              <option key={s} value={s}>
-                {sentence(s)}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Select
+            label="Severity"
+            name="severity"
+            defaultValue="medium"
+            options={SEVERITIES.map((s) => [s, sentence(s)])}
+          />
+        </div>
         <button className="primary" disabled={add.isPending}>
           Add address
         </button>

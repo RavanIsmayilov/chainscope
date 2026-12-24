@@ -6,6 +6,7 @@ import { ActivityChart } from "../components/ActivityChart";
 import { AddressLink } from "../components/AddressLink";
 import { Empty, ErrorNote, Loading } from "../components/Feedback";
 import { Dot, Risk } from "../components/Risk";
+import { Select } from "../components/Select";
 import { timeAgo } from "../format";
 import { useSession } from "../session";
 import type { Alert, IndexerStatus, Page, Summary } from "../types";
@@ -43,17 +44,12 @@ export function Overview() {
     <div className="page">
       <header className="title">
         <h1>Overview</h1>
-        <select
-          aria-label="Time range"
+        <Select
+          label="Time range"
           value={range.value}
-          onChange={(e) => setRange(RANGES.find((r) => r.value === e.target.value)!)}
-        >
-          {RANGES.map((r) => (
-            <option key={r.value} value={r.value}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => setRange(RANGES.find((r) => r.value === value)!)}
+          options={RANGES.map((r) => [r.value, r.name])}
+        />
       </header>
 
       <div className="split">

@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  scrollbar-color: var(--edge) transparent;
   --bg: #1e2124;
   --panel: #2a2e32;
   --line: #3b3f43;
@@ -103,7 +104,6 @@ main:focus {
 
 button,
 .button,
-select,
 input,
 textarea {
   font: inherit;
@@ -115,14 +115,12 @@ textarea {
 }
 
 button,
-.button,
-select {
+.button {
   cursor: pointer;
 }
 
 button:hover:not(:disabled),
-.button:hover,
-select:hover {
+.button:hover {
   border-color: var(--muted);
 }
 
@@ -183,16 +181,134 @@ textarea {
   resize: vertical;
 }
 
-label {
+label,
+.field {
   display: grid;
   gap: 5px;
   color: var(--muted);
   font-size: 14px;
 }
 
-label :is(input, select, textarea) {
+label :is(input, textarea),
+.field button {
   font-size: 15px;
   width: 100%;
+}
+
+.select {
+  position: relative;
+}
+
+.select > button {
+  position: relative;
+  padding-right: 36px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.select > button::after,
+summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.select > button::after {
+  position: absolute;
+  top: calc(50% - 6px);
+  right: 15px;
+}
+
+.select > button[aria-expanded="true"] {
+  border-color: var(--muted);
+}
+
+.select > button[aria-expanded="true"]::after {
+  top: calc(50% - 2px);
+  transform: rotate(-135deg);
+}
+
+.select ul {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  min-width: 100%;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 4px 0;
+  color: var(--ink);
+  font-size: 15px;
+  background: var(--panel);
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
+}
+
+.select ul.left {
+  right: 0;
+  left: auto;
+}
+
+.select ul.up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.select li {
+  padding: 8px 32px 8px 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+
+.select li.active {
+  color: var(--ink);
+  background: var(--line);
+}
+
+/* Marked like the open page in the top bar. */
+.select li[aria-selected="true"] {
+  color: var(--ink);
+  border-left-color: var(--ink);
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+input[type="checkbox"]:hover {
+  border-color: var(--muted);
+}
+
+input[type="checkbox"]:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  display: none;
 }
 
 .stack {
@@ -212,7 +328,7 @@ label :is(input, select, textarea) {
   border-radius: 4px;
 }
 
-.card :is(input, select, textarea, button:not(.primary)) {
+.card :is(input, textarea, button:not(.primary)) {
   background: var(--bg);
 }
 
@@ -426,6 +542,7 @@ a.brand:hover {
 /* Tables and lists */
 
 .scroll {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -617,7 +734,20 @@ dt {
 }
 
 .chart summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
   cursor: pointer;
+}
+
+.chart summary::before {
+  margin-top: -4px;
+}
+
+.chart details:not([open]) summary::before {
+  margin-top: 0;
+  transform: rotate(-45deg);
 }
 
 .facts div {
@@ -672,11 +802,6 @@ dt {
   color: var(--ink);
   font-size: 15px;
   cursor: pointer;
-}
-
-.check input {
-  width: auto;
-  accent-color: var(--ink);
 }
 
 .flow {

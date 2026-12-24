@@ -7,6 +7,7 @@ import { Empty, ErrorNote, Loading } from "../components/Feedback";
 import { FlowGraph } from "../components/FlowGraph";
 import { Pager } from "../components/Pager";
 import { Dot, Risk, toneOf } from "../components/Risk";
+import { Select } from "../components/Select";
 import { dateTime, describeEvidence, etherToWei, formatEther, shortHex, timeAgo } from "../format";
 import { useWatchedAddresses, useWatchlists } from "../hooks";
 import { useSession } from "../session";
@@ -27,6 +28,11 @@ const TIMES: Record<string, { name: string; hours: number | null }> = {
   month: { name: "Last 30 days", hours: 24 * 30 },
   all: { name: "All time", hours: null },
 };
+const STEPS = [
+  ["1", "1 step from address"],
+  ["2", "2 steps from address"],
+  ["3", "3 steps from address"],
+] as const;
 const PAGE_SIZE = 15;
 
 export function AddressPage() {
@@ -81,26 +87,24 @@ export function AddressPage() {
     <div className="explore">
       <section className="canvas" aria-label="Flow of funds">
         <div className="filters">
-          <select aria-label="Steps" value={steps} onChange={(e) => set("steps", e.target.value)}>
-            <option value="1">1 step from address</option>
-            <option value="2">2 steps from address</option>
-            <option value="3">3 steps from address</option>
-          </select>
-          <select aria-label="Time" value={time} onChange={(e) => set("time", e.target.value)}>
-            {Object.entries(TIMES).map(([value, { name }]) => (
-              <option key={value} value={value}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Smallest transfer" value={min} onChange={(e) => set("min", e.target.value)}>
-            <option value="0">Any amount</option>
-            {[1, 10, 100].map((value) => (
-              <option key={value} value={value}>
-                {value} {network.native_currency_symbol} or more
-              </option>
-            ))}
-          </select>
+          <Select label="Steps" value={steps} onChange={(value) => set("steps", value)} options={STEPS} />
+          <Select
+            label="Time"
+            value={time}
+            onChange={(value) => set("time", value)}
+            options={Object.entries(TIMES).map(([value, { name }]) => [value, name])}
+          />
+          <Select
+            label="Smallest transfer"
+            value={min}
+            onChange={(value) => set("min", value)}
+            options={[
+              ["0", "Any amount"],
+              ...["1", "10", "100"].map(
+                (value) => [value, `${value} ${network.native_currency_symbol} or more`] as const,
+              ),
+            ]}
+          />
           <label className="check">
             <input
               type="checkbox"
@@ -293,16 +297,12 @@ function AddToWatchlist({ address, onDone }: { address: string; onDone: () => vo
   }
   return (
     <form className="stack" onSubmit={submit}>
-      <label>
-        Watchlist
-        <select name="list">
-          {lists.data?.map((list) => (
-            <option key={list.id} value={list.id}>
-              {list.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {lists.data && (
+        <div className="field">
+          Watchlist
+          <Select label="Watchlist" name="list" options={lists.data.map((list) => [list.id, list.name])} />
+        </div>
+      )}
       <label>
         Reason
         <input name="reason" maxLength={500} />

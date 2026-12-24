@@ -5,6 +5,7 @@ import { AddressLink } from "../components/AddressLink";
 import { Empty, ErrorNote, Loading } from "../components/Feedback";
 import { Pager } from "../components/Pager";
 import { Risk } from "../components/Risk";
+import { Select } from "../components/Select";
 import { dateTime, sentence, shortHex, timeAgo } from "../format";
 import type { Alert, AlertState, AlertTransition, Page } from "../types";
 
@@ -56,14 +57,12 @@ export function Alerts() {
       <div className="page">
         <header className="title">
           <h1>Alerts</h1>
-          <select aria-label="State" value={state} onChange={(e) => setParams({ state: e.target.value })}>
-            <option value="all">All alerts</option>
-            {STATES.map((s) => (
-              <option key={s} value={s}>
-                {sentence(s)}
-              </option>
-            ))}
-          </select>
+          <Select
+            label="State"
+            value={state}
+            onChange={(next) => setParams({ state: next })}
+            options={[["all", "All alerts"], ...STATES.map((s) => [s, sentence(s)] as const)]}
+          />
         </header>
         {error ? (
           <ErrorNote error={error} />

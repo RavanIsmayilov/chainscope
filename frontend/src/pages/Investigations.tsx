@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { Empty, ErrorNote, Loading } from "../components/Feedback";
+import { Select } from "../components/Select";
 import { sentence, timeAgo } from "../format";
 import type { Investigation, Page } from "../types";
 
@@ -56,16 +57,10 @@ export function Investigations() {
             What do you want to find out?
             <textarea name="description" rows={3} maxLength={4000} />
           </label>
-          <label>
+          <div className="field">
             Priority
-            <select name="priority" defaultValue={2}>
-              {Object.entries(PRIORITIES).map(([value, name]) => (
-                <option key={value} value={value}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <Select label="Priority" name="priority" defaultValue="2" options={Object.entries(PRIORITIES)} />
+          </div>
           <div className="row">
             <button className="primary" disabled={create.isPending}>
               Create investigation

@@ -2,6 +2,7 @@ import type { FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { signOut } from "../api";
 import { useSession } from "../session";
+import { Select } from "./Select";
 
 const ADDRESS = /^0x[0-9a-f]{40}$/i;
 const HASH = /^0x[0-9a-f]{64}$/i;
@@ -52,17 +53,12 @@ export function Layout() {
           />
         </form>
         {networks.length > 1 ? (
-          <select
-            aria-label="Network"
+          <Select
+            label="Network"
             value={network.network_id}
-            onChange={(e) => setNetwork(e.target.value)}
-          >
-            {networks.map((n) => (
-              <option key={n.network_id} value={n.network_id}>
-                {n.display_name}
-              </option>
-            ))}
-          </select>
+            onChange={setNetwork}
+            options={networks.map((n) => [n.network_id, n.display_name])}
+          />
         ) : (
           <span className="muted network">{network.display_name}</span>
         )}

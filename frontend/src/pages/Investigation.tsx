@@ -5,6 +5,7 @@ import { api } from "../api";
 import { AddressLink } from "../components/AddressLink";
 import { Empty, ErrorNote, Loading } from "../components/Feedback";
 import { Risk } from "../components/Risk";
+import { Select } from "../components/Select";
 import { dateTime, formatEther, sentence, timeAgo } from "../format";
 import { useSession } from "../session";
 import type { AddressProfile, Investigation, InvestigationStatus, Note } from "../types";
@@ -56,13 +57,12 @@ export function InvestigationPage() {
             Opened {timeAgo(data.created_at)}, {PRIORITIES[data.priority]?.toLowerCase()} priority
           </p>
         </div>
-        <select aria-label="Status" value={data.status} onChange={(e) => setStatus.mutate(e.target.value)}>
-          {STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {sentence(status)}
-            </option>
-          ))}
-        </select>
+        <Select
+          label="Status"
+          value={data.status}
+          onChange={(status) => setStatus.mutate(status)}
+          options={STATUSES.map((status) => [status, sentence(status)])}
+        />
       </header>
       {setStatus.error && <ErrorNote error={setStatus.error} />}
       {data.description && <p className="lead">{data.description}</p>}
