@@ -21,3 +21,4 @@ build/
 *.sqlite3
 .coverage
 htmlcov/
+node_modules/

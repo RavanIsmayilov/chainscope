@@ -48,8 +48,8 @@ async def get_address_profile(
         outgoing_tx_count=record.outgoing_tx_count,
         failed_tx_count=record.failed_tx_count,
         unique_counterparty_count=record.unique_counterparty_count,
-        native_received=str(record.native_received),
-        native_sent=str(record.native_sent),
+        native_received=record.native_received,
+        native_sent=record.native_sent,
         token_transfer_count=record.token_transfer_count,
         is_contract=record.is_contract,
         current_risk_score=record.current_risk_score,
@@ -101,6 +101,7 @@ async def get_address_graph(
         min_transfer_value=Decimal(body.min_transfer_value),
         start_time=body.start_time,
         end_time=body.end_time,
+        workspace_id=context.workspace_id,
     )
     nodes, edges = await builder.build(query)
     return GraphResponse(
@@ -110,7 +111,7 @@ async def get_address_graph(
                 source=e.source,
                 target=e.target,
                 asset_key=e.asset_key,
-                total_value=str(e.total_value),
+                total_value=e.total_value,
                 transaction_count=e.transaction_count,
                 first_interaction_at=e.first_interaction_at,
                 last_interaction_at=e.last_interaction_at,

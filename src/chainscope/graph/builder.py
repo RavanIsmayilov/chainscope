@@ -1,3 +1,4 @@
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -7,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chainscope.common.errors import GraphLimitExceededError
+from chainscope.models.address import Address, AddressLabel
 from chainscope.models.token import TokenTransfer
 from chainscope.models.transaction import Transaction
 
@@ -24,6 +26,7 @@ class GraphQuery:
     min_transfer_value: Decimal = Decimal(0)
     start_time: datetime | None = None
     end_time: datetime | None = None
+    workspace_id: uuid.UUID | None = None
 
 
 @dataclass
@@ -52,12 +55,13 @@ class GraphBuilder:
         conditions = [
             Transaction.network_id == query.network_id,
             Transaction.is_canonical.is_(True),
+            Transaction.failed.is_(False),
             Transaction.value >= query.min_transfer_value,
         ]
         if query.start_time is not None:
-            conditions.append(Transaction.created_at >= query.start_time)
+            conditions.append(Transaction.occurred_at >= query.start_time)
         if query.end_time is not None:
-            conditions.append(Transaction.created_at <= query.end_time)
+            conditions.append(Transaction.occurred_at <= query.end_time)
         conditions.append(
             Transaction.from_address.in_(addresses) | Transaction.to_address.in_(addresses)
         )
@@ -75,14 +79,14 @@ class GraphBuilder:
                     asset_key="native",
                     total_value=Decimal(tx.value),
                     transaction_count=1,
-                    first_interaction_at=tx.created_at,
-                    last_interaction_at=tx.created_at,
+                    first_interaction_at=tx.occurred_at,
+                    last_interaction_at=tx.occurred_at,
                 )
             else:
                 existing.total_value += Decimal(tx.value)
                 existing.transaction_count += 1
-                existing.first_interaction_at = min(existing.first_interaction_at, tx.created_at)
-                existing.last_interaction_at = max(existing.last_interaction_at, tx.created_at)
+                existing.first_interaction_at = min(existing.first_interaction_at, tx.occurred_at)
+                existing.last_interaction_at = max(existing.last_interaction_at, tx.occurred_at)
         return list(edges.values())
 
     async def _fetch_token_edges(self, query: GraphQuery, addresses: set[str]) -> list[GraphEdge]:
@@ -92,6 +96,10 @@ class GraphBuilder:
             TokenTransfer.amount >= query.min_transfer_value,
             TokenTransfer.from_address.in_(addresses) | TokenTransfer.to_address.in_(addresses),
         ]
+        if query.start_time is not None:
+            conditions.append(TokenTransfer.occurred_at >= query.start_time)
+        if query.end_time is not None:
+            conditions.append(TokenTransfer.occurred_at <= query.end_time)
         result = await self._session.execute(
             select(TokenTransfer).where(*conditions).limit(5000)
         )
@@ -106,14 +114,14 @@ class GraphBuilder:
                     asset_key=transfer.token_contract_address,
                     total_value=Decimal(transfer.amount),
                     transaction_count=1,
-                    first_interaction_at=transfer.created_at,
-                    last_interaction_at=transfer.created_at,
+                    first_interaction_at=transfer.occurred_at,
+                    last_interaction_at=transfer.occurred_at,
                 )
             else:
                 existing.total_value += Decimal(transfer.amount)
                 existing.transaction_count += 1
-                existing.first_interaction_at = min(existing.first_interaction_at, transfer.created_at)
-                existing.last_interaction_at = max(existing.last_interaction_at, transfer.created_at)
+                existing.first_interaction_at = min(existing.first_interaction_at, transfer.occurred_at)
+                existing.last_interaction_at = max(existing.last_interaction_at, transfer.occurred_at)
         return list(edges.values())
 
     async def build(self, query: GraphQuery) -> tuple[list[GraphNode], list[GraphEdge]]:
@@ -121,7 +129,8 @@ class GraphBuilder:
         graph.add_node(query.center_address)
         frontier = {query.center_address}
         visited = {query.center_address}
-        all_edges: list[GraphEdge] = []
+        # The next layer finds the edges between two layers again.
+        all_edges: dict[tuple[str, str, str], GraphEdge] = {}
 
         for _ in range(query.depth):
             if not frontier:
@@ -138,7 +147,7 @@ class GraphBuilder:
                     continue
                 if query.direction == "out" and edge.source not in frontier:
                     continue
-                all_edges.append(edge)
+                all_edges[edge.source, edge.target, edge.asset_key] = edge
                 graph.add_edge(edge.source, edge.target, key=edge.asset_key)
                 for candidate in (edge.source, edge.target):
                     if candidate not in visited:
@@ -152,5 +161,32 @@ class GraphBuilder:
             visited |= next_frontier
             frontier = next_frontier
 
-        nodes = [GraphNode(address=address) for address in graph.nodes]
-        return nodes, all_edges
+        nodes = await self._describe_nodes(query, list(graph.nodes))
+        return nodes, list(all_edges.values())
+
+    async def _describe_nodes(self, query: GraphQuery, addresses: list[str]) -> list[GraphNode]:
+        levels = await self._session.execute(
+            select(Address.address, Address.current_risk_level).where(
+                Address.network_id == query.network_id, Address.address.in_(addresses)
+            )
+        )
+        level_by_address = {address: level.value for address, level in levels.all()}
+
+        labels_by_address: dict[str, list[str]] = {}
+        if query.workspace_id is not None:
+            labels = await self._session.execute(
+                select(AddressLabel.address, AddressLabel.label).where(
+                    AddressLabel.network_id == query.network_id,
+                    AddressLabel.address.in_(addresses),
+                    AddressLabel.superseded_at.is_(None),
+                    (AddressLabel.workspace_id == query.workspace_id)
+                    | (AddressLabel.workspace_id.is_(None)),
+                )
+            )
+            for address, label in labels.all():
+                labels_by_address.setdefault(address, []).append(label)
+
+        return [
+            GraphNode(address, labels_by_address.get(address, []), level_by_address.get(address))
+            for address in addresses
+        ]

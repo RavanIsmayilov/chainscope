@@ -1,8 +1,17 @@
 from datetime import UTC, datetime
 
+from chainscope.common.errors import InvalidIdentifierError
+
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def _require_hex(value: str) -> None:
+    try:
+        int(value, 16)
+    except ValueError as exc:
+        raise InvalidIdentifierError(f"not a hex value: {value!r}") from exc
 
 
 def normalize_address(address: str) -> str:
@@ -10,8 +19,8 @@ def normalize_address(address: str) -> str:
     if not value.startswith("0x"):
         value = "0x" + value
     if len(value) != 42:
-        raise ValueError(f"invalid address length: {address!r}")
-    int(value, 16)
+        raise InvalidIdentifierError(f"invalid address: {address!r}")
+    _require_hex(value)
     return value
 
 
@@ -20,8 +29,8 @@ def normalize_hash(value: str) -> str:
     if not result.startswith("0x"):
         result = "0x" + result
     if len(result) != 66:
-        raise ValueError(f"invalid hash length: {value!r}")
-    int(result, 16)
+        raise InvalidIdentifierError(f"invalid hash: {value!r}")
+    _require_hex(result)
     return result
 
 

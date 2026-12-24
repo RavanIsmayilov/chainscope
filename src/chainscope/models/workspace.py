@@ -1,13 +1,13 @@
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from chainscope.common.enums import WorkspaceRole
 from chainscope.database.base import Base
-from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, value_enum
 
 if TYPE_CHECKING:
     from chainscope.models.user import User
@@ -35,7 +35,7 @@ class WorkspaceMember(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     role: Mapped[WorkspaceRole] = mapped_column(
-        Enum(WorkspaceRole, name="workspace_role"), nullable=False
+        value_enum(WorkspaceRole, name="workspace_role"), nullable=False
     )
 
     workspace: Mapped[Workspace] = relationship(back_populates="members")

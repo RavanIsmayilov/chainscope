@@ -1,9 +1,15 @@
+import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, func
+from sqlalchemy import DateTime, Enum, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
+
+
+def value_enum(enum_type: type[enum.Enum], name: str) -> Enum:
+    """The database types hold the values ("owner"). SQLAlchemy would write the names ("OWNER")."""
+    return Enum(enum_type, name=name, values_callable=lambda e: [member.value for member in e])
 
 
 class UUIDPrimaryKeyMixin:

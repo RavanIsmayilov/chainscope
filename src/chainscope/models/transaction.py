@@ -1,7 +1,8 @@
 from datetime import datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Index, Numeric, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import BigInteger, Boolean, DateTime, Index, Numeric, String, UniqueConstraint, exists
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from chainscope.database.base import Base
 from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
@@ -30,6 +31,11 @@ class Transaction(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     input_data: Mapped[str] = mapped_column(String, default="0x", nullable=False)
     is_contract_creation: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_contract_address: Mapped[str | None] = mapped_column(String(42), nullable=True)
+    # When the block was made. created_at is when it was indexed, which can be much later.
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    if TYPE_CHECKING:
+        failed: Mapped[bool]
 
     is_canonical: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     canonical_epoch: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
@@ -52,3 +58,16 @@ class TransactionReceipt(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     is_canonical: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     canonical_epoch: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+
+
+# A failed transaction stays on the chain, but its value never moved.
+Transaction.failed = column_property(
+    exists()
+    .where(
+        TransactionReceipt.network_id == Transaction.network_id,
+        TransactionReceipt.tx_hash == Transaction.tx_hash,
+        TransactionReceipt.is_canonical.is_(True),
+        TransactionReceipt.status.is_(False),
+    )
+    .correlate_except(TransactionReceipt)
+)

@@ -6,14 +6,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chainscope.blockchain.batcher import BoundedConcurrencyBatcher
 from chainscope.blockchain.normalizer import NormalizedBlock, normalize_block
 from chainscope.blockchain.rpc_client import JsonRpcClient
+from chainscope.common.enums import JobType
 from chainscope.common.types import utc_now
 from chainscope.config.networks import NetworkConfig
 from chainscope.indexing.block_writer import BlockWriter
 from chainscope.indexing.reorg_manager import ReorgManager
 from chainscope.repositories.block import BlockRepository
 from chainscope.repositories.checkpoint import CheckpointRepository
+from chainscope.repositories.job import JobRepository
 from chainscope.repositories.token import TokenRepository
 from chainscope.repositories.transaction import TransactionRepository
+from chainscope.repositories.watchlist import WatchlistRepository
 
 logger = structlog.get_logger(__name__)
 
@@ -90,6 +93,7 @@ class ChainSyncService:
                 latest_observed,
             )
             checkpoint.latest_indexed_block = normalized.block_number
+        await self._enqueue_analysis(normalized)
 
         checkpoint.latest_observed_block = max(checkpoint.latest_observed_block, latest_observed)
         checkpoint.latest_confirmed_block = max(
@@ -101,6 +105,32 @@ class ChainSyncService:
         checkpoint.degraded = False
         checkpoint.degraded_reason = None
         await self._session.flush()
+
+    async def _enqueue_analysis(self, block: NormalizedBlock) -> None:
+        """Totals for every address of the block, and a risk check for the watched transfers."""
+        transfers = [(tx.from_address, tx.to_address) for tx in block.transactions if tx.to_address]
+        addresses = {address for transfer in transfers for address in transfer}
+        if not addresses:
+            return
+        jobs = JobRepository(self._session)
+        network_id = self._network.network_id
+        for address in addresses:
+            await jobs.enqueue(
+                JobType.ADDRESS_AGGREGATE_UPDATE,
+                {"network_id": network_id, "address": address},
+                f"aggregate:{network_id}:{block.block_hash}:{address}",
+            )
+
+        watched = await WatchlistRepository(self._session).workspaces_watching(network_id, addresses)
+        for workspace_id, watched_address in watched:
+            # The other side of the transfer is what the watchlist rules are about.
+            for address in {a for transfer in transfers if watched_address in transfer for a in transfer}:
+                await jobs.enqueue(
+                    JobType.RISK_EVALUATION,
+                    {"workspace_id": str(workspace_id), "network_id": network_id, "address": address},
+                    f"risk:{workspace_id}:{block.block_hash}:{address}",
+                    priority=200,
+                )
 
     async def sync_forward(self, start_block: int, end_block: int) -> None:
         fetched = await self.fetch_range(start_block, end_block)

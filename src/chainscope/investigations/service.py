@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chainscope.common.enums import InvestigationStatus
 from chainscope.common.errors import NotFoundError
-from chainscope.common.types import utc_now
+from chainscope.common.types import normalize_address, utc_now
 from chainscope.models.investigation import Investigation, InvestigationEvent, InvestigationNote
 from chainscope.repositories.investigation import InvestigationRepository
 
@@ -21,6 +21,7 @@ class InvestigationService:
         description: str | None,
         priority: int,
         created_by: uuid.UUID,
+        related_addresses: list[str] | None = None,
     ) -> Investigation:
         investigation = Investigation(
             workspace_id=workspace_id,
@@ -28,6 +29,7 @@ class InvestigationService:
             description=description,
             priority=priority,
             created_by_user_id=created_by,
+            related_addresses=[normalize_address(a) for a in related_addresses or []],
         )
         created = await self._repository.create(investigation)
         await self._repository.add_event(

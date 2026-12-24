@@ -1,12 +1,12 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, Enum, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from chainscope.common.enums import JobState, JobType
 from chainscope.database.base import Base
-from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, value_enum
 
 
 class Job(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -15,9 +15,9 @@ class Job(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         UniqueConstraint("idempotency_key", name="uq_job_idempotency_key"),
     )
 
-    job_type: Mapped[JobType] = mapped_column(Enum(JobType, name="job_type"), nullable=False)
+    job_type: Mapped[JobType] = mapped_column(value_enum(JobType, name="job_type"), nullable=False)
     state: Mapped[JobState] = mapped_column(
-        Enum(JobState, name="job_state"), default=JobState.PENDING, nullable=False, index=True
+        value_enum(JobState, name="job_state"), default=JobState.PENDING, nullable=False, index=True
     )
     priority: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
     payload: Mapped[dict] = mapped_column(JSONB, nullable=False)

@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,14 +25,14 @@ class AnalyticsService:
         start_time: datetime,
         end_time: datetime,
     ) -> dict:
-        block_conditions = [Block.is_canonical.is_(True), Block.created_at.between(start_time, end_time)]
+        block_conditions = [Block.is_canonical.is_(True), Block.timestamp.between(start_time, end_time)]
         tx_conditions = [
             Transaction.is_canonical.is_(True),
-            Transaction.created_at.between(start_time, end_time),
+            Transaction.occurred_at.between(start_time, end_time),
         ]
         transfer_conditions = [
             TokenTransfer.is_canonical.is_(True),
-            TokenTransfer.created_at.between(start_time, end_time),
+            TokenTransfer.occurred_at.between(start_time, end_time),
         ]
         if network_id:
             block_conditions.append(Block.network_id == network_id)
@@ -66,6 +66,29 @@ class AnalyticsService:
             .limit(10)
         )
         top_addresses = [{"address": row[0], "transaction_count": row[1]} for row in top_addresses_result.all()]
+
+        riskiest_result = await self._session.execute(
+            select(Address.address, Address.current_risk_score, Address.current_risk_level)
+            .where(Address.current_risk_score > 0, Address.network_id == network_id if network_id else True)
+            .order_by(Address.current_risk_score.desc())
+            .limit(10)
+        )
+        riskiest = [
+            {"address": address, "risk_score": score, "risk_level": level.value}
+            for address, score, level in riskiest_result.all()
+        ]
+
+        bucket = func.date_trunc("hour" if end_time - start_time <= timedelta(days=2) else "day", Transaction.occurred_at)
+        activity_result = await self._session.execute(
+            select(bucket, func.count(), func.sum(Transaction.value))
+            .where(*tx_conditions)
+            .group_by(bucket)
+            .order_by(bucket)
+        )
+        activity = [
+            {"start": start, "transaction_count": count, "native_value": value}
+            for start, count, value in activity_result.all()
+        ]
 
         severity_result = await self._session.execute(
             select(RiskFinding.severity, func.count())
@@ -116,6 +139,8 @@ class AnalyticsService:
             "token_transfer_count": token_transfer_count,
             "unique_observed_addresses": len(unique_addresses),
             "top_addresses_by_transaction_count": top_addresses,
+            "riskiest_addresses": riskiest,
+            "activity": activity,
             "risk_findings_by_severity": findings_by_severity,
             "alert_counts_by_state": alerts_by_state,
             "average_transaction_fee": str(average_fee) if average_fee is not None else None,

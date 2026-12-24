@@ -1,0 +1,6 @@
+tests
+docs
+Dockerfile
+frontend/Dockerfile
+frontend/nginx.conf
+compose.yaml

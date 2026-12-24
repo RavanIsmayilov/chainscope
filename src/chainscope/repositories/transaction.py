@@ -84,9 +84,9 @@ class TransactionRepository(BaseRepository):
         if to_block is not None:
             conditions.append(Transaction.block_number <= to_block)
         if start_time is not None:
-            conditions.append(Transaction.created_at >= start_time)
+            conditions.append(Transaction.occurred_at >= start_time)
         if end_time is not None:
-            conditions.append(Transaction.created_at <= end_time)
+            conditions.append(Transaction.occurred_at <= end_time)
         if address is not None:
             conditions.append(
                 (Transaction.from_address == address) | (Transaction.to_address == address)

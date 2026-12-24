@@ -1,8 +1,9 @@
 from functools import lru_cache
 from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 
 class Settings(BaseSettings):
@@ -12,7 +13,11 @@ class Settings(BaseSettings):
     api_host: str = Field(default="0.0.0.0")
     api_port: int = Field(default=8000)
 
-    database_url: str = Field(default="postgresql+asyncpg://chainscope:chainscope@localhost:5432/chainscope")
+    database_url: str = Field(
+        default="postgresql+asyncpg://chainscope:chainscope@localhost:5432/chainscope",
+        # The second name is what the Neon integration sets on Vercel.
+        validation_alias=AliasChoices("CHAINSCOPE_DATABASE_URL", "DATABASE_URL_UNPOOLED"),
+    )
     database_pool_size: int = Field(default=10)
     database_max_overflow: int = Field(default=10)
 
@@ -65,6 +70,21 @@ class Settings(BaseSettings):
     request_max_body_bytes: int = Field(default=5_000_000)
 
     log_level: str = Field(default="INFO")
+
+    # Turns on the endpoint that deletes everything and loads the fictional data again.
+    demo: bool = Field(default=False)
+    cron_secret: str = Field(default="", validation_alias="CRON_SECRET")
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg(cls, value: str) -> str:
+        """Hosting providers give a libpq URL. asyncpg calls sslmode "ssl" and has no channel_binding."""
+        url = make_url(value)
+        query = dict(url.query)
+        query.pop("channel_binding", None)
+        if "sslmode" in query:
+            query["ssl"] = query.pop("sslmode")
+        return url.set(drivername="postgresql+asyncpg", query=query).render_as_string(hide_password=False)
 
     @field_validator("cors_allow_origins", "trusted_hosts", mode="before")
     @classmethod

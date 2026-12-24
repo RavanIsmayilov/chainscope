@@ -51,6 +51,19 @@ class RiskEvaluationRepository(BaseRepository):
         await self._session.flush()
         return finding
 
+    async def finding_exists(
+        self, workspace_id: uuid.UUID, rule_id: uuid.UUID, address: str, fingerprint: str
+    ) -> bool:
+        result = await self._session.execute(
+            select(RiskFinding.id).where(
+                RiskFinding.workspace_id == workspace_id,
+                RiskFinding.rule_id == rule_id,
+                RiskFinding.address == address,
+                RiskFinding.fingerprint == fingerprint,
+            )
+        )
+        return result.first() is not None
+
     async def list_findings_for_address(
         self, workspace_id: uuid.UUID, network_id: str, address: str, limit: int
     ) -> list[RiskFinding]:

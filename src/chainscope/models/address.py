@@ -1,13 +1,13 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Numeric, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from chainscope.common.enums import LabelSource, RiskLevel
 from chainscope.database.base import Base
-from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, value_enum
 
 
 class Address(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -38,7 +38,7 @@ class Address(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     current_risk_score: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     current_risk_level: Mapped[RiskLevel] = mapped_column(
-        Enum(RiskLevel, name="risk_level"), default=RiskLevel.MINIMAL, nullable=False
+        value_enum(RiskLevel, name="risk_level"), default=RiskLevel.MINIMAL, nullable=False
     )
     last_evaluated_canonical_epoch: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
 
@@ -52,7 +52,7 @@ class AddressLabel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     network_id: Mapped[str] = mapped_column(String(64), nullable=False)
     address: Mapped[str] = mapped_column(String(42), nullable=False, index=True)
     label: Mapped[str] = mapped_column(String(160), nullable=False)
-    source: Mapped[LabelSource] = mapped_column(Enum(LabelSource, name="label_source"), nullable=False)
+    source: Mapped[LabelSource] = mapped_column(value_enum(LabelSource, name="label_source"), nullable=False)
     confidence: Mapped[int] = mapped_column(BigInteger, default=100, nullable=False)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True

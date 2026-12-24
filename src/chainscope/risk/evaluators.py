@@ -27,7 +27,9 @@ EvaluationResult = tuple[bool, dict]
 def evaluate_large_native_transfer(
     context: AddressEvaluationContext, config: LargeNativeTransferConfig
 ) -> EvaluationResult:
-    matches = [t for t in context.recent_transfers if t.value_wei >= config.min_value_wei]
+    matches = [
+        t for t in context.recent_transfers if t.success and t.value_wei >= config.min_value_wei
+    ]
     return bool(matches), {"matching_transfers": [t.tx_hash for t in matches]}
 
 
@@ -48,8 +50,8 @@ def evaluate_high_transaction_frequency(
 def evaluate_rapid_fund_movement(
     context: AddressEvaluationContext, config: RapidFundMovementConfig
 ) -> EvaluationResult:
-    incoming = [t for t in context.recent_transfers if t.direction == "in" and t.value_wei >= config.min_value_wei]
-    outgoing = [t for t in context.recent_transfers if t.direction == "out" and t.value_wei >= config.min_value_wei]
+    incoming = [t for t in context.recent_transfers if t.success and t.direction == "in" and t.value_wei >= config.min_value_wei]
+    outgoing = [t for t in context.recent_transfers if t.success and t.direction == "out" and t.value_wei >= config.min_value_wei]
     for inbound in incoming:
         for outbound in outgoing:
             delta = abs((outbound.occurred_at - inbound.occurred_at).total_seconds())
@@ -61,7 +63,7 @@ def evaluate_rapid_fund_movement(
 def evaluate_repeated_failed_transactions(
     context: AddressEvaluationContext, config: RepeatedFailedTransactionsConfig
 ) -> EvaluationResult:
-    failures = [t for t in context.recent_transfers if not t.success]
+    failures = [t for t in context.recent_transfers if not t.success and t.direction == "out"]
     return len(failures) >= config.min_failures_in_window, {"failure_count": len(failures)}
 
 
@@ -96,7 +98,9 @@ def evaluate_watchlist_funds_sent(
 def evaluate_circular_transfer_pattern(
     context: AddressEvaluationContext, config: CircularTransferPatternConfig
 ) -> EvaluationResult:
-    return context.circular_path_detected, {"path_length_limit": config.max_path_length}
+    if context.circular_path is None:
+        return False, {}
+    return True, {"path": context.circular_path}
 
 
 def evaluate_fan_in_pattern(
@@ -133,14 +137,18 @@ def evaluate_new_address_large_transfer(
     age_seconds = (context.now - context.address_first_activity_at).total_seconds()
     if age_seconds > config.max_address_age_seconds:
         return False, {}
-    matches = [t for t in context.recent_transfers if t.value_wei >= config.min_value_wei]
+    matches = [
+        t for t in context.recent_transfers if t.success and t.value_wei >= config.min_value_wei
+    ]
     return bool(matches), {"age_seconds": age_seconds, "matching_transfers": [t.tx_hash for t in matches]}
 
 
 def evaluate_value_threshold(
     context: AddressEvaluationContext, config: ValueThresholdConfig
 ) -> EvaluationResult:
-    matches = [t for t in context.recent_transfers if t.value_wei >= config.min_value_wei]
+    matches = [
+        t for t in context.recent_transfers if t.success and t.value_wei >= config.min_value_wei
+    ]
     return bool(matches), {"matching_transfers": [t.tx_hash for t in matches]}
 
 

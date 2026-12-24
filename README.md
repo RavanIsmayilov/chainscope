@@ -1,8 +1,22 @@
 # ChainScope
 
-ChainScope is a backend for watching what happens on Ethereum-compatible chains without ever touching the parts of a wallet that actually move money. It pulls blocks and transactions off a chain through plain JSON-RPC, keeps a normalized copy in Postgres, builds a picture of how addresses relate to each other, runs that data through a rule engine you configure yourself, and surfaces everything through a REST API.
+![Flow of funds around one address](docs/screenshots/address.png)
+
+ChainScope is a backend and a web app for watching what happens on Ethereum-compatible chains without ever touching the parts of a wallet that actually move money. It pulls blocks and transactions off a chain through plain JSON-RPC, keeps a normalized copy in Postgres, builds a picture of how addresses relate to each other, runs that data through a rule engine you configure yourself, and surfaces everything through a REST API and a React front end.
 
 Nothing in here signs a transaction, holds a key, or touches a wallet. That's on purpose — this is a monitoring and investigation tool, not a trading or custody system. A risk score coming out of this project means "these rules matched," full stop. It's not a verdict, and the README says so again further down because it matters.
+
+## Try it
+
+Open https://chainscope-omega.vercel.app and press **View demo**. To run it on your own machine:
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:3000 and sign in with `demo.analyst@example.com` / `ChangeMe1234!`. The first start loads a fictional case: 612 ETH leave a token bridge, three wallets split the money, and one collector address joins it again. The scores and alerts are not typed in, the real rules produce them from the seeded blocks.
+
+To index a real chain, put your RPC address in `examples/networks/ethereum-sepolia.json`, set `enabled` to `true`, and run `docker compose --profile live up --build`.
 
 ## What it actually does
 
@@ -19,7 +33,8 @@ Nothing in here signs a transaction, holds a key, or touches a wallet. That's on
 ```mermaid
 flowchart LR
     subgraph Clients
-        UI[API Clients]
+        UI[Web app]
+        CL[API clients]
     end
     subgraph API["API process"]
         REST[FastAPI REST API]
@@ -34,6 +49,7 @@ flowchart LR
     DB[(PostgreSQL)]
 
     UI --> REST
+    CL --> REST
     REST --> DB
     IDX --> RPC
     IDX --> DB
@@ -68,9 +84,26 @@ src/chainscope/
   config/         settings and network configuration loading
   common/         enums, errors, pagination, shared types
   cli/            administrative commands (Typer)
+frontend/         React web app (see below)
+tests/            API and indexing tests against a real PostgreSQL
 alembic/          schema migrations
 examples/         sample network configs, risk rules, CSV, webhook payload, RPC fixtures
 ```
+
+## The web app
+
+React and TypeScript, built with Vite, served by nginx. nginx also forwards `/api` to the API, so the browser only sees one origin.
+
+| | |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Alerts](docs/screenshots/alerts.png) |
+| ![Investigation](docs/screenshots/investigation.png) | ![Sign in](docs/screenshots/sign-in.png) |
+
+- **The graph reads from left to right.** Senders are on the left of the address and recipients on the right (`src/flow.ts`). Small wallets in a full column become one node that opens on click.
+- **Colour means risk and nothing else**, and the level is always written next to it. Red lines lead from a watched address to the one you are looking at, orange lines are a circular transfer.
+- **"Why this score"** lists the rules that matched and what each one saw.
+- Amounts stay `BigInt` until they are rounded for display, for the same reason that the API sends them as strings.
+- The access token lives in memory only. The refresh token is in `sessionStorage`, so it is gone when the tab closes.
 
 ## Why it's read-only, and how that's enforced
 
@@ -177,7 +210,26 @@ chainscope-admin start-indexer --network-id ethereum-sepolia
 
 # Worker
 chainscope-admin start-worker
+
+# Web app on http://localhost:3000, forwards /api to port 8000
+cd frontend && npm ci && npm run dev
 ```
+
+### The public demo on Vercel
+
+`vercel.json` puts the web app and the API (`vercel_app.py`) behind one address, with a Neon database. The build runs the migrations and loads the fictional case, and a daily cron job calls `/api/v1/demo/reset` to load it again. The indexer and the worker need to run all the time, so they are not part of the demo.
+
+Besides the database, the project needs `CHAINSCOPE_JWT_SECRET_KEY`, `CHAINSCOPE_ENCRYPTION_KEY`, `CRON_SECRET`, `CHAINSCOPE_ENVIRONMENT=production` and `CHAINSCOPE_TRUSTED_HOSTS`. `CHAINSCOPE_DEMO=true` turns on the reset, which **deletes every row in the database**, and `VITE_DEMO=true` shows the "View demo" button.
+
+### Tests
+
+```bash
+pip install -e ".[dev]"
+CHAINSCOPE_TEST_DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/chainscope_test pytest
+cd frontend && npm test
+```
+
+The backend tests drop and recreate every table in that database, so give them one of their own.
 
 ### Backfilling history
 

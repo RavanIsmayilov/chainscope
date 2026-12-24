@@ -24,5 +24,5 @@ class AddressEvaluationContext:
     watchlist_recipients: set[str] = field(default_factory=set)
     fan_in_senders: set[str] = field(default_factory=set)
     fan_out_recipients: set[str] = field(default_factory=set)
-    circular_path_detected: bool = False
+    circular_path: list[str] | None = None
     now: datetime | None = None

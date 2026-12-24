@@ -9,7 +9,8 @@ from chainscope.common.enums import InvestigationStatus
 class InvestigationCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = None
-    priority: int = 2
+    priority: int = Field(default=2, ge=1, le=4)
+    related_addresses: list[str] = Field(default_factory=list, max_length=100)
 
 
 class InvestigationResponse(BaseModel):
@@ -18,6 +19,7 @@ class InvestigationResponse(BaseModel):
     description: str | None
     status: InvestigationStatus
     priority: int
+    related_addresses: list[str]
     created_at: datetime
     closed_at: datetime | None
 
