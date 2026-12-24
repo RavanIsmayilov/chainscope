@@ -8,6 +8,8 @@ Nothing in here signs a transaction, holds a key, or touches a wallet. That's on
 
 ## Try it
 
+Open https://chainscope-omega.vercel.app and press **View demo**. To run it on your own machine:
+
 ```bash
 docker compose up --build
 ```
@@ -212,6 +214,12 @@ chainscope-admin start-worker
 # Web app on http://localhost:3000, forwards /api to port 8000
 cd frontend && npm ci && npm run dev
 ```
+
+### The public demo on Vercel
+
+`vercel.json` puts the web app and the API (`vercel_app.py`) behind one address, with a Neon database. The build runs the migrations and loads the fictional case, and a daily cron job calls `/api/v1/demo/reset` to load it again. The indexer and the worker need to run all the time, so they are not part of the demo.
+
+Besides the database, the project needs `CHAINSCOPE_JWT_SECRET_KEY`, `CHAINSCOPE_ENCRYPTION_KEY`, `CRON_SECRET`, `CHAINSCOPE_ENVIRONMENT=production` and `CHAINSCOPE_TRUSTED_HOSTS`. `CHAINSCOPE_DEMO=true` turns on the reset, which **deletes every row in the database**, and `VITE_DEMO=true` shows the "View demo" button.
 
 ### Tests
 
