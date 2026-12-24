@@ -1,0 +1,73 @@
+# Everything on one machine, with fictional data. The secrets here are for local use only.
+x-app: &app
+  build: .
+  image: chainscope-api
+  environment: &env
+    CHAINSCOPE_DATABASE_URL: postgresql+asyncpg://chainscope:chainscope@db:5432/chainscope
+    CHAINSCOPE_JWT_SECRET_KEY: ${CHAINSCOPE_JWT_SECRET_KEY:-local-development-secret-only-0123456789}
+    CHAINSCOPE_ENCRYPTION_KEY: ${CHAINSCOPE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+    # Only the web container can reach the API, so its X-Forwarded-For can be trusted.
+    FORWARDED_ALLOW_IPS: "*"
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: chainscope
+      POSTGRES_PASSWORD: chainscope
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U chainscope -h 127.0.0.1
+      interval: 2s
+      retries: 30
+
+  setup:
+    <<: *app
+    command: sh -c "alembic upgrade head && chainscope-admin seed-dev-data --yes"
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: python -c "import urllib.request as u; u.urlopen('http://localhost:8000/api/v1/ready')"
+      interval: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: chainscope-worker
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  # Needs a real RPC address in examples/networks: docker compose --profile live up
+  indexer:
+    <<: *app
+    command: chainscope-indexer --network-id ${NETWORK_ID:-ethereum-sepolia}
+    profiles: [live]
+    volumes:
+      - ./examples/networks:/app/examples/networks:ro
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  web:
+    build: frontend
+    image: chainscope-web
+    ports:
+      - "127.0.0.1:3000:8080"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db:
