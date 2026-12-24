@@ -21,9 +21,9 @@ _STATUS_MAP: list[tuple[type[ChainScopeError], int]] = [
     (WorkspaceIsolationError, status.HTTP_403_FORBIDDEN),
     (AuthorizationError, status.HTTP_403_FORBIDDEN),
     (ConflictError, status.HTTP_409_CONFLICT),
-    (ValidationFailedError, status.HTTP_422_UNPROCESSABLE_ENTITY),
-    (RuleConfigurationError, status.HTTP_422_UNPROCESSABLE_ENTITY),
-    (CsvImportError, status.HTTP_422_UNPROCESSABLE_ENTITY),
+    (ValidationFailedError, status.HTTP_422_UNPROCESSABLE_CONTENT),
+    (RuleConfigurationError, status.HTTP_422_UNPROCESSABLE_CONTENT),
+    (CsvImportError, status.HTTP_422_UNPROCESSABLE_CONTENT),
     (GraphLimitExceededError, status.HTTP_400_BAD_REQUEST),
     (WebhookDestinationError, status.HTTP_400_BAD_REQUEST),
 ]
