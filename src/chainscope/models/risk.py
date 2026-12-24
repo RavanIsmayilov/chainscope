@@ -1,13 +1,13 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from chainscope.common.enums import RuleCategory, Severity
 from chainscope.database.base import Base
-from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, value_enum
 
 
 class RiskRule(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -18,9 +18,9 @@ class RiskRule(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    category: Mapped[RuleCategory] = mapped_column(Enum(RuleCategory, name="rule_category"), nullable=False)
+    category: Mapped[RuleCategory] = mapped_column(value_enum(RuleCategory, name="rule_category"), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    severity: Mapped[Severity] = mapped_column(Enum(Severity, name="rule_severity"), nullable=False)
+    severity: Mapped[Severity] = mapped_column(value_enum(Severity, name="rule_severity"), nullable=False)
     weight: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     network_scope: Mapped[str | None] = mapped_column(String(64), nullable=True)
     condition_config: Mapped[dict] = mapped_column(JSONB, nullable=False)
@@ -70,7 +70,7 @@ class RiskFinding(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("risk_evaluations.id", ondelete="CASCADE"), nullable=False
     )
     fingerprint: Mapped[str] = mapped_column(String(128), nullable=False)
-    severity: Mapped[Severity] = mapped_column(Enum(Severity, name="finding_severity"), nullable=False)
+    severity: Mapped[Severity] = mapped_column(value_enum(Severity, name="finding_severity"), nullable=False)
     score_contribution: Mapped[int] = mapped_column(Integer, nullable=False)
     related_tx_hash: Mapped[str | None] = mapped_column(String(66), nullable=True)
     evidence: Mapped[dict] = mapped_column(JSONB, nullable=False)

@@ -1,13 +1,13 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from chainscope.common.enums import InvestigationStatus
 from chainscope.database.base import Base
-from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, value_enum
 
 
 class Investigation(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -19,7 +19,7 @@ class Investigation(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(String(4000), nullable=True)
     status: Mapped[InvestigationStatus] = mapped_column(
-        Enum(InvestigationStatus, name="investigation_status"),
+        value_enum(InvestigationStatus, name="investigation_status"),
         default=InvestigationStatus.OPEN,
         nullable=False,
     )

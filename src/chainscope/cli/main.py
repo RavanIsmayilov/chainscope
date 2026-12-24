@@ -70,9 +70,9 @@ def seed_dev_data(yes: bool = typer.Option(False, "--yes")) -> None:
         settings = get_settings()
         database = init_database(settings)
         async with database.session_scope() as session:
-            await seed_development_data(session)
+            seeded = await seed_development_data(session)
         await database.dispose()
-        typer.echo("seeded fictional development data")
+        typer.echo("seeded fictional development data" if seeded else "data is already there")
 
     asyncio.run(_run())
 

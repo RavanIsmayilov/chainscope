@@ -55,6 +55,14 @@ class WatchlistRepository(BaseRepository):
         )
         return list(result.scalars().all())
 
+    async def workspaces_watching(self, network_id: str, addresses: set[str]) -> set[tuple[uuid.UUID, str]]:
+        result = await self._session.execute(
+            select(Watchlist.workspace_id, WatchlistEntry.address)
+            .join(Watchlist, Watchlist.id == WatchlistEntry.watchlist_id)
+            .where(WatchlistEntry.network_id == network_id, WatchlistEntry.address.in_(addresses))
+        )
+        return {(workspace_id, address) for workspace_id, address in result.all()}
+
     async def find_entries_for_address(
         self, network_id: str, address: str, workspace_id: uuid.UUID | None = None
     ) -> list[WatchlistEntry]:

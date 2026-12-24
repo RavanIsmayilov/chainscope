@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from chainscope.schemas.types import AmountStr
+
 
 class BlockResponse(BaseModel):
     network_id: str
@@ -24,13 +26,15 @@ class TransactionResponse(BaseModel):
     block_number: int
     from_address: str
     to_address: str | None
-    value: str
+    value: AmountStr
     gas_limit: int
-    gas_price: str
+    gas_price: AmountStr
     nonce: int
     is_contract_creation: bool
     created_contract_address: str | None
     is_canonical: bool
+    failed: bool
+    occurred_at: datetime
 
     model_config = {"from_attributes": True}
 
@@ -39,8 +43,8 @@ class TransactionReceiptResponse(BaseModel):
     tx_hash: str
     status: bool
     gas_used: int
-    effective_gas_price: str
-    transaction_fee: str
+    effective_gas_price: AmountStr
+    transaction_fee: AmountStr
     log_count: int
 
     model_config = {"from_attributes": True}
@@ -61,7 +65,8 @@ class TokenTransferResponse(BaseModel):
     standard: str
     from_address: str
     to_address: str
-    token_id: str | None
-    amount: str
+    token_id: AmountStr | None
+    amount: AmountStr
+    occurred_at: datetime
 
     model_config = {"from_attributes": True}

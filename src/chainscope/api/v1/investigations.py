@@ -32,7 +32,12 @@ async def create_investigation(
 ) -> InvestigationResponse:
     service = InvestigationService(session)
     investigation = await service.create(
-        context.workspace_id, body.title, body.description, body.priority, context.user.id
+        context.workspace_id,
+        body.title,
+        body.description,
+        body.priority,
+        context.user.id,
+        body.related_addresses,
     )
     await AuditService(session).record(
         context.workspace_id,

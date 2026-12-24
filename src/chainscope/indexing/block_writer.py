@@ -76,6 +76,7 @@ class BlockWriter:
                 input_data=tx.input_data,
                 is_contract_creation=tx.is_contract_creation,
                 created_contract_address=None,
+                occurred_at=normalized.timestamp,
                 is_canonical=True,
                 canonical_epoch=canonical_epoch,
                 ingested_at=utc_now(),
@@ -122,6 +123,7 @@ class BlockWriter:
                             to_address=decoded.to_address,
                             token_id=str(decoded.token_id) if decoded.token_id is not None else None,
                             amount=Decimal(decoded.amount),
+                            occurred_at=normalized.timestamp,
                             is_canonical=True,
                             canonical_epoch=canonical_epoch,
                         )

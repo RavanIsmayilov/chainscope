@@ -55,6 +55,16 @@ class SearchService:
         except ValueError:
             pass
 
+        if not results["addresses"]:
+            named_result = await self._session.execute(
+                select(AddressLabel).where(
+                    AddressLabel.label.ilike(f"%{stripped}%"),
+                    AddressLabel.superseded_at.is_(None),
+                    (AddressLabel.workspace_id == workspace_id) | (AddressLabel.workspace_id.is_(None)),
+                ).limit(limit)
+            )
+            results["labels"] = list(named_result.scalars().all())
+
         if stripped.isdigit():
             block_result = await self._session.execute(
                 select(Block).where(Block.block_number == int(stripped)).limit(limit)

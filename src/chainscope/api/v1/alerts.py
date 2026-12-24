@@ -77,5 +77,7 @@ async def list_transitions(
     session: AsyncSession = Depends(get_db_session),
 ) -> list[AlertStateTransitionResponse]:
     repository = AlertRepository(session)
+    if await repository.get(context.workspace_id, alert_id) is None:
+        raise NotFoundError("alert not found")
     transitions = await repository.list_transitions(alert_id)
     return [AlertStateTransitionResponse.model_validate(t) for t in transitions]

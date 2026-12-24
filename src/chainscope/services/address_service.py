@@ -1,10 +1,11 @@
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chainscope.models.address import Address
-from chainscope.models.transaction import Transaction, TransactionReceipt
+from chainscope.models.token import TokenTransfer
+from chainscope.models.transaction import Transaction
 from chainscope.repositories.address import AddressRepository
 
 
@@ -38,31 +39,28 @@ class AddressAggregationService:
             tx.from_address for tx in incoming
         }
 
-        failed_count = 0
-        for tx in outgoing + incoming:
-            receipt_result = await self._session.execute(
-                select(TransactionReceipt).where(
-                    TransactionReceipt.network_id == network_id,
-                    TransactionReceipt.tx_hash == tx.tx_hash,
-                    TransactionReceipt.is_canonical.is_(True),
-                )
-            )
-            receipt = receipt_result.scalar_one_or_none()
-            if receipt is not None and not receipt.status:
-                failed_count += 1
-
         record.outgoing_tx_count = len(outgoing)
         record.incoming_tx_count = len(incoming)
-        record.failed_tx_count = failed_count
+        record.failed_tx_count = sum(tx.failed for tx in outgoing + incoming)
         record.unique_counterparty_count = len(counterparties)
-        record.native_sent = str(sum((Decimal(tx.value) for tx in outgoing), Decimal(0)))
-        record.native_received = str(sum((Decimal(tx.value) for tx in incoming), Decimal(0)))
+        record.native_sent = str(sum((Decimal(tx.value) for tx in outgoing if not tx.failed), Decimal(0)))
+        record.native_received = str(sum((Decimal(tx.value) for tx in incoming if not tx.failed), Decimal(0)))
+
+        record.token_transfer_count = (
+            await self._session.execute(
+                select(func.count()).where(
+                    TokenTransfer.network_id == network_id,
+                    TokenTransfer.is_canonical.is_(True),
+                    or_(TokenTransfer.from_address == address, TokenTransfer.to_address == address),
+                )
+            )
+        ).scalar_one()
 
         all_blocks = [tx.block_number for tx in outgoing + incoming]
         if all_blocks:
             record.first_observed_block = min(all_blocks)
             record.last_observed_block = max(all_blocks)
-        all_times = [tx.created_at for tx in outgoing + incoming]
+        all_times = [tx.occurred_at for tx in outgoing + incoming]
         if all_times:
             record.first_activity_at = min(all_times)
             record.last_activity_at = max(all_times)

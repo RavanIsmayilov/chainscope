@@ -38,7 +38,7 @@ class JobWorker:
                 if job.job_type == JobType.ADDRESS_AGGREGATE_UPDATE:
                     await handle_address_aggregate_update(session, job.payload)
                 elif job.job_type == JobType.RISK_EVALUATION:
-                    await handle_risk_evaluation(session, job.payload)
+                    await handle_risk_evaluation(session, self._settings, job.payload)
                 elif job.job_type == JobType.GRAPH_PATTERN_ANALYSIS:
                     await handle_graph_pattern_analysis(session, self._settings, job.payload)
                 elif job.job_type == JobType.ALERT_DELIVERY:

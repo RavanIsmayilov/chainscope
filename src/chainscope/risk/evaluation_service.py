@@ -1,21 +1,27 @@
 import uuid
+from dataclasses import replace
 from datetime import timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chainscope.common.errors import CanonicalEpochStaleError
 from chainscope.common.types import utc_now
+from chainscope.config import get_settings
+from chainscope.graph.builder import GraphBuilder, GraphQuery
+from chainscope.graph.patterns import detect_circular_paths
 from chainscope.models.address import AddressLabel
 from chainscope.models.risk import RiskEvaluation, RiskFinding
 from chainscope.models.token import TokenTransfer
-from chainscope.models.transaction import Transaction, TransactionReceipt
+from chainscope.models.transaction import Transaction
 from chainscope.repositories.address import AddressRepository
 from chainscope.repositories.checkpoint import CheckpointRepository
 from chainscope.repositories.risk import RiskEvaluationRepository, RiskRuleRepository
 from chainscope.repositories.watchlist import WatchlistRepository
 from chainscope.risk.context import AddressEvaluationContext, RecentTransfer
 from chainscope.risk.registry import evaluate_condition, parse_rule_condition
+from chainscope.risk.rule_configs import CircularTransferPatternConfig
 from chainscope.risk.scoring import calculate_score
 
 
@@ -40,7 +46,7 @@ class RiskEvaluationService:
             select(Transaction).where(
                 Transaction.network_id == network_id,
                 Transaction.is_canonical.is_(True),
-                Transaction.created_at >= window_start,
+                Transaction.occurred_at >= window_start,
                 (Transaction.from_address == address) | (Transaction.to_address == address),
             )
         )
@@ -48,14 +54,6 @@ class RiskEvaluationService:
 
         recent_transfers: list[RecentTransfer] = []
         for tx in transactions:
-            receipt_result = await self._session.execute(
-                select(TransactionReceipt).where(
-                    TransactionReceipt.network_id == network_id,
-                    TransactionReceipt.tx_hash == tx.tx_hash,
-                    TransactionReceipt.is_canonical.is_(True),
-                )
-            )
-            receipt = receipt_result.scalar_one_or_none()
             direction = "out" if tx.from_address == address else "in"
             counterparty = tx.to_address if direction == "out" else tx.from_address
             recent_transfers.append(
@@ -63,8 +61,8 @@ class RiskEvaluationService:
                     counterparty=counterparty or "",
                     direction=direction,
                     value_wei=int(tx.value),
-                    occurred_at=tx.created_at,
-                    success=receipt.status if receipt else True,
+                    occurred_at=tx.occurred_at,
+                    success=not tx.failed,
                     tx_hash=tx.tx_hash,
                 )
             )
@@ -73,7 +71,7 @@ class RiskEvaluationService:
             select(TokenTransfer).where(
                 TokenTransfer.network_id == network_id,
                 TokenTransfer.is_canonical.is_(True),
-                TokenTransfer.created_at >= window_start,
+                TokenTransfer.occurred_at >= window_start,
                 (TokenTransfer.from_address == address) | (TokenTransfer.to_address == address),
             )
         )
@@ -83,7 +81,7 @@ class RiskEvaluationService:
                 counterparty=(tt.to_address if tt.from_address == address else tt.from_address),
                 direction="out" if tt.from_address == address else "in",
                 value_wei=int(tt.amount),
-                occurred_at=tt.created_at,
+                occurred_at=tt.occurred_at,
                 success=True,
                 tx_hash=tt.tx_hash,
             )
@@ -99,21 +97,23 @@ class RiskEvaluationService:
         )
         matched_labels = [label.label for label in label_result.scalars().all()]
 
+        # A failed transaction moves nothing, so it says nothing about who paid whom.
+        moved = [t for t in recent_transfers if t.success]
         watchlist_senders = {
             t.counterparty
-            for t in recent_transfers
+            for t in moved
             if t.direction == "in"
             and await self._is_watchlisted(network_id, t.counterparty, workspace_id)
         }
         watchlist_recipients = {
             t.counterparty
-            for t in recent_transfers
+            for t in moved
             if t.direction == "out"
             and await self._is_watchlisted(network_id, t.counterparty, workspace_id)
         }
 
-        fan_in_senders = {t.counterparty for t in recent_transfers if t.direction == "in"}
-        fan_out_recipients = {t.counterparty for t in recent_transfers if t.direction == "out"}
+        fan_in_senders = {t.counterparty for t in moved if t.direction == "in"}
+        fan_out_recipients = {t.counterparty for t in moved if t.direction == "out"}
 
         return AddressEvaluationContext(
             network_id=network_id,
@@ -126,9 +126,36 @@ class RiskEvaluationService:
             watchlist_recipients=watchlist_recipients,
             fan_in_senders=fan_in_senders,
             fan_out_recipients=fan_out_recipients,
-            circular_path_detected=False,
             now=now,
         )
+
+    async def _find_circular_path(
+        self,
+        network_id: str,
+        address: str,
+        config: CircularTransferPatternConfig,
+        window_seconds: int,
+    ) -> list[str] | None:
+        settings = get_settings()
+        _, edges = await GraphBuilder(self._session).build(
+            GraphQuery(
+                network_id=network_id,
+                center_address=address,
+                # Every address of a circle is at most half of its length away.
+                depth=max(config.max_path_length // 2, 1),
+                max_nodes=settings.graph_max_nodes,
+                max_edges=settings.graph_max_edges,
+                include_tokens=False,
+                min_transfer_value=Decimal(config.min_value_wei),
+                start_time=utc_now() - timedelta(seconds=window_seconds),
+            )
+        )
+        cycles = [c for c in detect_circular_paths(edges, config.max_path_length) if address in c]
+        if not cycles:
+            return None
+        cycle = min(cycles, key=len)
+        start = cycle.index(address)
+        return cycle[start:] + cycle[:start]
 
     async def _is_watchlisted(self, network_id: str, address: str, workspace_id: uuid.UUID) -> bool:
         if not address:
@@ -150,6 +177,13 @@ class RiskEvaluationService:
                 network_id, address, rule.observation_window_seconds, workspace_id
             )
             condition = parse_rule_condition(rule.condition_config)
+            if isinstance(condition, CircularTransferPatternConfig):
+                context = replace(
+                    context,
+                    circular_path=await self._find_circular_path(
+                        network_id, address, condition, rule.observation_window_seconds
+                    ),
+                )
             matched, evidence = evaluate_condition(context, condition)
 
             evaluation = RiskEvaluation(
@@ -169,6 +203,8 @@ class RiskEvaluationService:
                 continue
 
             fingerprint = f"{rule.id}:{address}:{utc_now().date().isoformat()}"
+            if await self._evaluations.finding_exists(workspace_id, rule.id, address, fingerprint):
+                continue
             finding = RiskFinding(
                 workspace_id=workspace_id,
                 network_id=network_id,

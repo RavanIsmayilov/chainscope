@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from chainscope.common.enums import LabelSource, RiskLevel
+from chainscope.schemas.types import AmountStr
 
 
 class AddressLabelResponse(BaseModel):
@@ -43,8 +44,8 @@ class AddressProfileResponse(BaseModel):
     outgoing_tx_count: int
     failed_tx_count: int
     unique_counterparty_count: int
-    native_received: str
-    native_sent: str
+    native_received: AmountStr
+    native_sent: AmountStr
     token_transfer_count: int
     is_contract: bool
     current_risk_score: int

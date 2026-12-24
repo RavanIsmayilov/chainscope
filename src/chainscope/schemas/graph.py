@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from chainscope.schemas.types import AmountStr
+
 
 class GraphQueryRequest(BaseModel):
     network_id: str
@@ -25,7 +27,7 @@ class GraphEdgeResponse(BaseModel):
     source: str
     target: str
     asset_key: str
-    total_value: str
+    total_value: AmountStr
     transaction_count: int
     first_interaction_at: datetime | None
     last_interaction_at: datetime | None

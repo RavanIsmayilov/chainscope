@@ -46,6 +46,10 @@ class ValidationFailedError(ChainScopeError):
     pass
 
 
+class InvalidIdentifierError(ValidationFailedError, ValueError):
+    pass
+
+
 class AuthenticationError(ChainScopeError):
     pass
 

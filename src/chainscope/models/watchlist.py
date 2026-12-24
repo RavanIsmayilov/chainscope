@@ -1,13 +1,13 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from chainscope.common.enums import Severity
 from chainscope.database.base import Base
-from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from chainscope.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin, value_enum
 
 
 class Watchlist(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -41,7 +41,7 @@ class WatchlistEntry(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     network_id: Mapped[str] = mapped_column(String(64), nullable=False)
     address: Mapped[str] = mapped_column(String(42), nullable=False, index=True)
     reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    severity: Mapped[Severity | None] = mapped_column(Enum(Severity, name="watchlist_severity"), nullable=True)
+    severity: Mapped[Severity | None] = mapped_column(value_enum(Severity, name="watchlist_severity"), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     added_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
