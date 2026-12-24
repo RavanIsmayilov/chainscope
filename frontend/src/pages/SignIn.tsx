@@ -24,7 +24,11 @@ const LINES: [number, number, number, string][] = [
   [5, 7, 2.5, ""],
 ];
 
+// The shared account of the public demo. The data is fictional and resets every day.
+const DEMO = { email: "demo.analyst@example.com", password: "ChangeMe1234!" };
+
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const isDemo = import.meta.env.VITE_DEMO === "true";
   const login = useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) => signIn(email, password),
     onSuccess: onSignedIn,
@@ -43,16 +47,29 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         <p className="muted">
           Follow funds between Ethereum addresses, and see which rules make an address risky.
         </p>
+        {isDemo && (
+          <>
+            <button
+              type="button"
+              className="primary"
+              disabled={login.isPending}
+              onClick={() => login.mutate(DEMO)}
+            >
+              {login.isPending ? "Opening…" : "View demo"}
+            </button>
+            <p className="muted">Fictional data, shared by all visitors and reset every day.</p>
+          </>
+        )}
         <label>
           Email
-          <input name="email" type="email" autoComplete="username" required autoFocus />
+          <input name="email" type="email" autoComplete="username" required autoFocus={!isDemo} />
         </label>
         <label>
           Password
           <input name="password" type="password" autoComplete="current-password" required />
         </label>
-        <button className="primary" disabled={login.isPending}>
-          {login.isPending ? "Signing in…" : "Sign in"}
+        <button className={isDemo ? "" : "primary"} disabled={login.isPending}>
+          {login.isPending && !isDemo ? "Signing in…" : "Sign in"}
         </button>
         {login.error && <ErrorNote error={login.error} />}
       </form>

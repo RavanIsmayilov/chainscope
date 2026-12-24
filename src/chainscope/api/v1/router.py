@@ -6,6 +6,7 @@ from chainscope.api.v1.analytics import router as analytics_router
 from chainscope.api.v1.audit import router as audit_router
 from chainscope.api.v1.auth import router as auth_router
 from chainscope.api.v1.blocks import router as blocks_router
+from chainscope.api.v1.demo import router as demo_router
 from chainscope.api.v1.health import router as health_router
 from chainscope.api.v1.investigations import router as investigations_router
 from chainscope.api.v1.networks import router as networks_router
@@ -32,3 +33,4 @@ api_v1_router.include_router(investigations_router)
 api_v1_router.include_router(search_router)
 api_v1_router.include_router(analytics_router)
 api_v1_router.include_router(audit_router)
+api_v1_router.include_router(demo_router)

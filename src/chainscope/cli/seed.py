@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chainscope.blockchain.constants import ERC20_TRANSFER_TOPIC0
@@ -25,6 +25,7 @@ from chainscope.common.enums import (
 )
 from chainscope.common.types import utc_now
 from chainscope.config import get_settings
+from chainscope.database.base import Base
 from chainscope.indexing.block_writer import BlockWriter
 from chainscope.investigations.service import InvestigationService
 from chainscope.jobs.handlers import handle_risk_evaluation
@@ -421,3 +422,10 @@ async def seed_development_data(session: AsyncSession) -> bool:
         [FAILING_BOT],
     )
     return True
+
+
+async def reset_demo_data(session: AsyncSession) -> None:
+    # DELETE and not TRUNCATE: visitors keep seeing the old data until the new data is committed.
+    for table in reversed(Base.metadata.sorted_tables):
+        await session.execute(delete(table))
+    await seed_development_data(session)
